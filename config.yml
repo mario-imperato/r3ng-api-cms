@@ -1,0 +1,145 @@
+log:
+  level: -1
+  enablejson: false
+
+config:
+
+  http:
+    bind-address: localhost
+    port: ${R3NG_API_CMS_PORT}
+    shutdown-timeout: 400ms
+    # html-content: /Users/marioa.imperato/projects/r3ds9-2/web/apps/*/*tmpl
+    static-content:
+      - url-prefix: /web
+        indexes: false
+        document-root: /Users/marioa.imperato/projects/r3ds9-2/web
+
+    #    html-content: /templates/*
+
+    server-context:
+      path: /api
+      context:
+        sys-metrics-endpoint: /metrics
+        api-key: ${R3NG_API_KEY}
+
+    mw-use:
+      - mw-metrics
+      - mw-tracing
+      - mw-error
+
+  mw-handler-registry:
+    mw-metrics:
+      namespace: r3ng
+      subsystem: api-core
+    mw-tracing:
+      tags:
+        - name: request.id
+          type: header
+          value: request-id
+    mw-error:
+      status-code-policy:
+        policy-mode: if-unlisted
+        status-codes:
+          - from: 200
+            to: 299
+
+  linked-services:
+    api-cms-client:
+      har-tracing-enabled: true
+      trace-req-name: "{op-name}"
+      headers:
+        - name: "X-R3ds9-Api-Key"
+          value: ${R3NG_API_KEY}
+      host:
+        name: localhost
+        port: 8082
+        scheme: http
+
+    mongo-db:
+      - name: default
+        host: ${MONGODB_HOST_ENV}
+        db-name: ${MONGODB_DB_ENV}
+        user: ${MONGODB_USR_ENV}
+        pwd: ${MONGODB_PWD_ENV}
+        authSource: ${MONGODB_AUTHSRC_ENV}
+        # TLS or PLAIN
+        security-protocol: ${MONGODB_SECURITY_PROTOCOL}
+        tls:
+          skip-verify: ${MONGODB_SKPVER_ENV}
+        bulkWriteOrdered: true
+        # Admitted values: 1, majority
+        write-concern: majority
+        write-timeout: 120s
+        pool:
+          min-conn: 1
+          max-conn: 20
+          max-wait-queue-size: 1000
+          max-wait-time: 1000
+          max-connection-idle-time: 30000
+          max-connection-life-time: 6000000
+        collections:
+          - id: site
+            name: r3ng_system
+          - id: domain
+            name: r3ng_system
+          - id: user
+            name: r3ng_user
+          - id: key-value-package
+            name: r3ng_system
+          - id: sequence
+            name: r3ng_system
+          - id: s3-events
+            name: r3ng_s3_event
+          - id: file
+            name: r3ng_file
+
+    aws-s3:
+      - name: default
+        endpoint: ${AWS_S3_ENDPOINT}
+        access-key: ${AWS_S3_ACCESS_KEY}
+        secret-key: ${AWS_S3_SECRET_KEY}
+        region: ${AWS_S3_REGION}
+        buckets:
+          # le config seguenti puntano ai bucket *-queue nel ms opem-tasks simili configurazioni puntano ai bucket non queue.
+          # sono presenti le sole from proprio perche' sono gli unici file che si possono uploadare e mimare il comportamento
+          # axway
+          - tag: users-pics
+            buckets:
+              - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
+                path: "users_pics"
+                public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
+
+    kafka:
+      - broker-name: local
+        # bootstrap-servers: "kafka1:9092,kafka2:9092,kafka3:9092"
+        # Event-Hub: testgect.servicebus.windows.net:9093
+        bootstrap-servers: "localhost:9092"
+        # SSL, SASL_SSL, else...
+        security-protocol: PLAIN
+        sasl:
+          ca-location: /Users/marioa.imperato/projects/tpm/certs/poste-cert-ca.pem
+          mechanisms: SCRAM-SHA-512
+          username: ap-00073.pk-00161.svc-anag-consumer-cliente
+          password: Gy995Ub3
+          skip-verify: false
+        consumer:
+          enable-auto-commit: false
+          isolation-level: read_committed
+          max-poll-records: 500
+          auto-offset-reset: earliest
+          session-timeout-ms: 30000
+          fetch-min-bytes: 1
+          fetch-max-bytes: 3000000
+          delay: 2000
+          max-retry: 1
+          enable-partition-eof: true
+        #   producer related configs
+        producer:
+          enable-transactions: true
+          acks: "all"
+          max-timeout-ms: 60000
+        tick-interval: 400ms
+        exit:
+          on-fail: true
+          on-eof: false
+
