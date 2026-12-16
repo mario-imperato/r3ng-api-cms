@@ -5,7 +5,6 @@ import (
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-mongo-common/mongolks"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
-	"github.com/mario-imperato/r3ng-store/store/system/user"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
@@ -37,11 +36,11 @@ func GetCards(domain, siteId string, qo *card.QueryOptions) (card.QueryResult, e
 
 	if qo.SortBy != "" {
 		if qo.SortDirection == "desc" {
-			opts.SetSort(user.NewSortOptions(user.WithSortByFieldDesc(qo.SortBy)).Build())
+			opts.SetSort(card.NewSortOptions(card.WithSortByFieldDesc(qo.SortBy)).Build())
 		} else {
-			opts.SetSort(user.NewSortOptions(user.WithSortByFieldAsc(qo.SortBy)).Build())
+			opts.SetSort(card.NewSortOptions(card.WithSortByFieldAsc(qo.SortBy)).Build())
 		}
 	}
 
-	return card.Find(c, &f, false, opts)
+	return card.Find(c, &f, qo.WithCount, opts)
 }

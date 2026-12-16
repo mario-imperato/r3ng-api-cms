@@ -1,6 +1,7 @@
 package card
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-http-srv/httpsrv"
@@ -14,6 +15,9 @@ import (
 
 const (
 	ApiCorePathGroupDomains = "/cms/:hostDomain/:hostSite/:hostScope/:hostLang/cards"
+
+	BidParam         = "bid"
+	PictureRoleParam = "role"
 )
 
 func init() {
@@ -46,10 +50,40 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 		Middlewares: []httpsrv.H{middleware.RequestEnvResolver(apiKey)},
 		Resources: []httpsrv.R{
 			{
-				Name:          "list of cards",
+				Name:          "query cards",
 				Path:          "",
 				Method:        http.MethodGet,
-				RouteHandlers: []httpsrv.H{getCards()},
+				RouteHandlers: []httpsrv.H{queryCards()},
+			},
+			{
+				Name:          "new card",
+				Path:          "",
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postCard()},
+			},
+			{
+				Name:          "get card",
+				Path:          fmt.Sprintf(":%s", BidParam),
+				Method:        http.MethodGet,
+				RouteHandlers: []httpsrv.H{getCard()},
+			},
+			{
+				Name:          "put card info-generali",
+				Path:          fmt.Sprintf(":%s/info-generali", BidParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardInfoGenerali()},
+			},
+			{
+				Name:          "put card text-content",
+				Path:          fmt.Sprintf(":%s/text-content", BidParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardTextContent()},
+			},
+			{
+				Name:          "put card picture",
+				Path:          fmt.Sprintf(":%s/picture/:%s", BidParam, PictureRoleParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardPicture()},
 			},
 		},
 	})
@@ -57,9 +91,9 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 	return gs
 }
 
-func getCards() httpsrv.H {
+func queryCards() httpsrv.H {
 	return func(c *gin.Context) {
-		const semLogContext = internal.SemLogPackageContext + "get-cards"
+		const semLogContext = internal.SemLogPackageContext + "query-cards"
 
 		qo := card.QueryOptions{}
 		err := c.ShouldBindQuery(&qo)
@@ -70,6 +104,12 @@ func getCards() httpsrv.H {
 			}
 		}
 
+		if qo.Mode == "a" {
+			qo.Limit = 0
+			qo.Offset = 0
+			qo.WithCount = false
+		}
+
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
 		qr, err := internal.GetCards(reqEnv.Domain, reqEnv.Site, &qo)
 		if err != nil {
@@ -78,5 +118,110 @@ func getCards() httpsrv.H {
 		}
 
 		c.JSON(http.StatusOK, qr)
+	}
+}
+
+func postCard() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "new-card"
+
+		req, err := internal.BindPostCardRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+		}
+
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		u, err := internal.PostCard(c, reqEnv.Domain, reqEnv.Site, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func getCard() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "get-card"
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		crd, err := internal.GetCard(reqEnv.Domain, reqEnv.Site, bid)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, crd)
+	}
+}
+
+func putCardInfoGenerali() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-card-info-generali"
+
+		req, err := internal.BindPutCardInfoGeneraliRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+		}
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		u, err := internal.PutCardInfoGenerali(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardTextContent() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-card-text-content"
+
+		req, err := internal.BindPutCardTextContentRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+		}
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		u, err := internal.PutCardTextContent(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardPicture() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-card-picture"
+
+		req, err := internal.BindPutCardPictureRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+		}
+
+		bid := c.Param(BidParam)
+		role := c.Param(PictureRoleParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		fc, err := internal.PutCardPicture(c, reqEnv.Domain, reqEnv.Site, bid, role, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, fc)
 	}
 }

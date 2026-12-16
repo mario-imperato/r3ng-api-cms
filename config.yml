@@ -92,7 +92,8 @@ config:
             name: r3ng_s3_event
           - id: file
             name: r3ng_file
-
+          - id: card
+            name: r3ng_card
     aws-s3:
       - name: default
         endpoint: ${AWS_S3_ENDPOINT}
