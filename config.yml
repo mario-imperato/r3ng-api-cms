@@ -109,6 +109,16 @@ config:
               - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
                 path: "users_pics"
                 public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
+          - tag: card-pics
+            buckets:
+              - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
+                path: "{site}/cards/{bid}"
+                public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
+          - tag: card-gallery
+            buckets:
+              - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
+                path: "{site}/cards/{bid}/gallery"
+                public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
 
     kafka:
       - broker-name: local

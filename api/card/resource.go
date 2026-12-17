@@ -8,7 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-api-cms/api/card/internal"
-	"github.com/mario-imperato/r3ng-api-core/api/middleware"
+	"github.com/mario-imperato/r3ng-api-cms/api/fileupload"
+	"github.com/mario-imperato/r3ng-api-cms/api/middleware"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
 	"github.com/rs/zerolog/log"
 )
@@ -80,10 +81,16 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 				RouteHandlers: []httpsrv.H{putCardTextContent()},
 			},
 			{
-				Name:          "put card picture",
-				Path:          fmt.Sprintf(":%s/picture/:%s", BidParam, PictureRoleParam),
-				Method:        http.MethodPut,
-				RouteHandlers: []httpsrv.H{putCardPicture()},
+				Name:          "post card picture",
+				Path:          fmt.Sprintf(":%s/picture", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postCardPicture()},
+			},
+			{
+				Name:          "post gallery file",
+				Path:          fmt.Sprintf(":%s/gallery-picture", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postGalleryPicture()},
 			},
 		},
 	})
@@ -203,25 +210,56 @@ func putCardTextContent() httpsrv.H {
 	}
 }
 
-func putCardPicture() httpsrv.H {
+func postCardPicture() httpsrv.H {
 	return func(c *gin.Context) {
-		const semLogContext = internal.SemLogPackageContext + "put-card-picture"
+		const semLogContext = internal.SemLogPackageContext + "post-card-picture"
 
-		req, err := internal.BindPutCardPictureRequest2BodyParam(c)
-		if err != nil {
-			apiutil.OnError(c, err)
-		}
-
+		category := "card-pics"
 		bid := c.Param(BidParam)
-		role := c.Param(PictureRoleParam)
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
 
-		fc, err := internal.PutCardPicture(c, reqEnv.Domain, reqEnv.Site, bid, role, req)
+		req, err := fileupload.BindPostFileRequest(c, reqEnv, category, bid)
 		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
 			apiutil.OnError(c, err)
 			return
 		}
 
-		c.JSON(http.StatusOK, fc)
+		log.Info().Interface("file-dto", req.Metadata).Msg(semLogContext)
+		f, err := internal.PostCardPicture(c, reqEnv.Domain, reqEnv.Site, bid, "primary", req)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, f)
+	}
+}
+
+func postGalleryPicture() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "post-gallery-picture"
+
+		category := "card-gallery"
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := fileupload.BindPostFileRequest(c, reqEnv, category, bid)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		log.Info().Interface("file-dto", req.Metadata).Msg(semLogContext)
+		f, err := internal.PostCardGalleryPicture(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, f)
 	}
 }
