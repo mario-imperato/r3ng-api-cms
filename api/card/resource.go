@@ -19,6 +19,7 @@ const (
 
 	BidParam         = "bid"
 	PictureRoleParam = "role"
+	FileSetIdParam   = "fileSetId"
 )
 
 func init() {
@@ -88,9 +89,21 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 			},
 			{
 				Name:          "post gallery file",
-				Path:          fmt.Sprintf(":%s/gallery-picture", BidParam),
+				Path:          fmt.Sprintf(":%s/gallery-pictures", BidParam),
 				Method:        http.MethodPost,
 				RouteHandlers: []httpsrv.H{postGalleryPicture()},
+			},
+			{
+				Name:          "delete all gallery",
+				Path:          fmt.Sprintf(":%s/gallery-pictures", BidParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deleteAllGalleryPictures()},
+			},
+			{
+				Name:          "delete gallery file",
+				Path:          fmt.Sprintf(":%s/gallery-pictures/:%s", BidParam, FileSetIdParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deleteGalleryPicture()},
 			},
 		},
 	})
@@ -261,5 +274,42 @@ func postGalleryPicture() httpsrv.H {
 		}
 
 		c.JSON(http.StatusOK, f)
+	}
+}
+
+func deleteGalleryPicture() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-gallery-picture"
+
+		bid := c.Param(BidParam)
+		fileSetId := c.Param(FileSetIdParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		err := internal.DeleteCardGalleryPicture(c, reqEnv.Domain, reqEnv.Site, bid, fileSetId)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, http.StatusText(http.StatusOK))
+	}
+}
+
+func deleteAllGalleryPictures() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-all-gallery-pictures"
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		err := internal.DeleteAllCardGalleryPictures(c, reqEnv.Domain, reqEnv.Site, bid)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, http.StatusText(http.StatusOK))
 	}
 }
