@@ -8,7 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
+	"github.com/mario-imperato/r3ng-store/store/cms/cms_commons"
 	"github.com/rs/zerolog/log"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type PutCardTextContentRequest struct {
@@ -52,15 +54,29 @@ func PutCardTextContent(c *gin.Context, domain, site, bid string, req *PutCardTe
 		return card.FormResponse{}, err
 	}
 
-	content := card.Content{}
+	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, options.FindOne())
+	if err != nil {
+		log.Error().Err(err).Msg(semLogContext)
+		return card.FormResponse{
+			Status:  http.StatusInternalServerError,
+			Message: err.Error(),
+		}, err
+	}
+
+	content := cms_commons.Content{}
 	content.Lang = "it"
 	content.Title = req.Title
 	content.SubTitle = req.SubTitle
 	content.Text = req.Text
 	content.Excerpt = req.Excerpt
 
+	if crd.WithLinkCard {
+		crd.Content = []cms_commons.Content{content}
+		_, err = card.RenewLinkCard(context.Background(), mdbColl, crd)
+	}
+
 	_, err = card.UpdateByPk(mdbColl, domain, site, bid, true,
-		card.UpdateWithContent([]card.Content{content}),
+		card.UpdateWithContent([]cms_commons.Content{content}),
 		card.UpdateWithModifiedAtNow(),
 	)
 

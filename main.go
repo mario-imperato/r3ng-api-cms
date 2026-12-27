@@ -19,6 +19,7 @@ import (
 	_ "github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-http-srv/httpsrv/resource/health"
 	_ "github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-http-srv/httpsrv/resource/metrics"
 	_ "github.com/mario-imperato/r3ng-api-cms/api/card"
+	_ "github.com/mario-imperato/r3ng-api-cms/api/page"
 	"github.com/mario-imperato/r3ng-common/linkedservices"
 	r3ngStoreVersion "github.com/mario-imperato/r3ng-store/version"
 	"github.com/rs/zerolog"

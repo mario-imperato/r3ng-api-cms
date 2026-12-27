@@ -11,6 +11,7 @@ import (
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-front-door/rest"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
+	"github.com/mario-imperato/r3ng-store/store/cms/cms_commons"
 	"github.com/mario-imperato/r3ng-store/store/commons"
 	"github.com/mario-imperato/r3ng-store/store/system/sequence"
 	"github.com/rs/zerolog/log"
@@ -21,6 +22,7 @@ import (
 type PostCardRequest struct {
 	Bid      string `json:"_bid,omitempty" bson:"_bid,omitempty"`
 	Profile  string `json:"profile,omitempty" bson:"profile,omitempty"`
+	Tag      string `json:"tag,omitempty" bson:"tag,omitempty"`
 	SysTitle string `json:"sys_title,omitempty" bson:"sys_title,omitempty"`
 }
 
@@ -102,11 +104,15 @@ func PostCard(c *gin.Context, domain, site string, req *PostCardRequest) (card.F
 		RefDate:  now.Format("2006-01-02"),
 		SysTitle: req.SysTitle,
 		Profile:  req.Profile,
-		Content: []card.Content{
+		Tag:      req.Tag,
+		Content: []cms_commons.Content{
 			{
 				Lang:  "it",
 				Title: req.SysTitle,
 			},
+		},
+		Link: commons.Href{
+			Mode: commons.HrefModeNone,
 		},
 		SysInfo: commons.SysInfo{
 			Status:     commons.SysInfoStatusDisabled,

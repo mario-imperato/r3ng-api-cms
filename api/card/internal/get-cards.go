@@ -24,7 +24,8 @@ func GetCards(domain, siteId string, qo *card.QueryOptions) (card.QueryResult, e
 	f.Or().AndEtEqTo(card.EntityType).AndSiteEqTo(siteId).AndDomainEqTo(domain).
 		AndEnabled(qo.Enabled).
 		AndProfileEqTo(qo.Profile).
-		AndTextSearch(qo.SearchTerm)
+		AndTextSearch(qo.SearchTerm).
+		AndGroupsContains(qo.Group)
 
 	if qo.Limit > 0 {
 		opts.SetLimit(qo.Limit)

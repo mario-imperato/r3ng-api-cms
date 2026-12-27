@@ -3,6 +3,7 @@ package card
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-http-srv/httpsrv"
 	"github.com/gin-gonic/gin"
@@ -17,9 +18,10 @@ import (
 const (
 	ApiCorePathGroupDomains = "/cms/:hostDomain/:hostSite/:hostScope/:hostLang/cards"
 
-	BidParam         = "bid"
-	PictureRoleParam = "role"
-	FileSetIdParam   = "fileSetId"
+	BidParam             = "bid"
+	PictureRoleParam     = "role"
+	FileSetIdParam       = "fileSetId"
+	SubArrayOrdinalParam = "subArrayOrdinal"
 )
 
 func init() {
@@ -105,6 +107,42 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 				Method:        http.MethodDelete,
 				RouteHandlers: []httpsrv.H{deleteGalleryPicture()},
 			},
+			{
+				Name:          "post see also",
+				Path:          fmt.Sprintf(":%s/see-also", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postCardSeeAlso()},
+			},
+			{
+				Name:          "put see also",
+				Path:          fmt.Sprintf(":%s/see-also/:%s", BidParam, SubArrayOrdinalParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardSeeAlso()},
+			},
+			{
+				Name:          "post attachment",
+				Path:          fmt.Sprintf(":%s/attachments", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postAttachment()},
+			},
+			{
+				Name:          "delete all attachments",
+				Path:          fmt.Sprintf(":%s/attachments", BidParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deleteAllAttachments()},
+			},
+			{
+				Name:          "delete attachment",
+				Path:          fmt.Sprintf(":%s/attachments/:%s", BidParam, FileSetIdParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deleteAttachment()},
+			},
+			{
+				Name:          "put yt-videos",
+				Path:          fmt.Sprintf(":%s/yt-videos", BidParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putYtVideos()},
+			},
 		},
 	})
 
@@ -148,6 +186,7 @@ func postCard() httpsrv.H {
 		req, err := internal.BindPostCardRequest2BodyParam(c)
 		if err != nil {
 			apiutil.OnError(c, err)
+			return
 		}
 
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
@@ -186,6 +225,7 @@ func putCardInfoGenerali() httpsrv.H {
 		req, err := internal.BindPutCardInfoGeneraliRequest2BodyParam(c)
 		if err != nil {
 			apiutil.OnError(c, err)
+			return
 		}
 
 		bid := c.Param(BidParam)
@@ -208,6 +248,7 @@ func putCardTextContent() httpsrv.H {
 		req, err := internal.BindPutCardTextContentRequest2BodyParam(c)
 		if err != nil {
 			apiutil.OnError(c, err)
+			return
 		}
 
 		bid := c.Param(BidParam)
@@ -311,5 +352,148 @@ func deleteAllGalleryPictures() httpsrv.H {
 		}
 
 		c.JSON(http.StatusOK, http.StatusText(http.StatusOK))
+	}
+}
+
+func postCardSeeAlso() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "post-see-also"
+
+		bid := c.Param(BidParam)
+		op := c.Query("op")
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := internal.BinPostCardSeeAlsoRequest2BodyParam(c, op)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PostCardSeeAlso(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardSeeAlso() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-see-also"
+
+		bid := c.Param(BidParam)
+		posStr := c.Param(SubArrayOrdinalParam)
+		pos, err := strconv.Atoi(posStr)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+		req, err := internal.BinPutCardSeeAlsoRequest2BodyParam(c, pos)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PutCardSeeAlso(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func postAttachment() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "post-attachment"
+
+		category := "card-attachment"
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := fileupload.BindPostFileRequest(c, reqEnv, category, bid)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		log.Info().Interface("file-dto", req.Metadata).Msg(semLogContext)
+		f, err := internal.PostCardAttachment(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, f)
+	}
+}
+
+func deleteAttachment() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-attachment"
+
+		bid := c.Param(BidParam)
+		fileSetId := c.Param(FileSetIdParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		ats, err := internal.DeleteCardAttachment(c, reqEnv.Domain, reqEnv.Site, bid, fileSetId)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, ats)
+	}
+}
+
+func deleteAllAttachments() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-all-attachments"
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		ats, err := internal.DeleteAllCardAttachments(c, reqEnv.Domain, reqEnv.Site, bid)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, ats)
+	}
+}
+
+func putYtVideos() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-yt-videos"
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := internal.BindPutCardYtVideosRequest2BodyParam(c)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PutCardYtVideos(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
 	}
 }
