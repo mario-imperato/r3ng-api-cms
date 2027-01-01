@@ -126,6 +126,11 @@ config:
               - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
                 path: "{site}/cards/{bid}/attachments"
                 public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
+          - tag: page-pics
+            buckets:
+              - name: ${R3NG_DEPLOY_ENV_PREFIX}-{domain}
+                path: "{site}/pages/{bid}"
+                public-url: "https://{cnt}.s3.{region}.amazonaws.com/"
 
     kafka:
       - broker-name: local

@@ -14,7 +14,6 @@ import (
 )
 
 type PutCardInfoGeneraliRequest struct {
-	Bid           string   `json:"_bid,omitempty" bson:"_bid,omitempty"`
 	Profile       string   `json:"profile,omitempty" bson:"profile,omitempty"`
 	Tag           string   `json:"tag,omitempty" bson:"tag,omitempty"`
 	Groups        []string `json:"groups,omitempty" bson:"groups,omitempty"`
@@ -27,7 +26,7 @@ type PutCardInfoGeneraliRequest struct {
 }
 
 func (lr PutCardInfoGeneraliRequest) Valid() error {
-	_, err := commons.NewHref("", lr.LinkMode, lr.LinkRoute, lr.LinkUrl)
+	_, err := commons.NewHref("", lr.LinkMode, lr.LinkRoute, lr.LinkUrl, nil)
 	return err
 }
 
@@ -66,9 +65,9 @@ func PutCardInfoGenerali(c *gin.Context, domain, site, bid string, req *PutCardI
 		status = "enabled"
 	}
 
-	link, _ := commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl)
+	link, _ := commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl, nil)
 
-	_, err = card.UpdateByPk(mdbColl, domain, site, req.Bid, true,
+	_, err = card.UpdateByPk(mdbColl, domain, site, bid, true,
 		card.UpdateWithSys_title(req.SysTitle),
 		card.UpdateWithTag(req.Tag),
 		card.UpdateWithModifiedAtNow(),
@@ -88,7 +87,7 @@ func PutCardInfoGenerali(c *gin.Context, domain, site, bid string, req *PutCardI
 
 	var crd *card.Card
 	if req.WithLinkCard {
-		crd, _, err = card.FindByPk(mdbColl, domain, site, bid, true, options.FindOne())
+		crd, _, err = card.FindByPk(mdbColl, domain, site, bid, true, false, options.FindOne())
 		if err == nil {
 			_, err = card.RenewLinkCard(context.Background(), mdbColl, crd)
 		}

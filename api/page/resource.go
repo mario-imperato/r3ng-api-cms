@@ -70,6 +70,12 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 				RouteHandlers: []httpsrv.H{getPage()},
 			},
 			{
+				Name:          "delete page",
+				Path:          fmt.Sprintf(":%s", BidParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deletePage()},
+			},
+			{
 				Name:          "put page info-generali",
 				Path:          fmt.Sprintf(":%s/info-generali", BidParam),
 				Method:        http.MethodPut,
@@ -162,6 +168,30 @@ func getPage() httpsrv.H {
 	}
 }
 
+func deletePage() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-page"
+		var err error
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		pg, err := internal.DeletePage(c, reqEnv.Domain, reqEnv.Site, bid)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, pg)
+	}
+}
+
 func putPageInfoGenerali() httpsrv.H {
 	return func(c *gin.Context) {
 		const semLogContext = internal.SemLogPackageContext + "put-page-info-generali"
@@ -212,7 +242,7 @@ func postPagePicture() httpsrv.H {
 	return func(c *gin.Context) {
 		const semLogContext = internal.SemLogPackageContext + "post-page-picture"
 
-		category := "card-pics"
+		category := "page-pics"
 		bid := c.Param(BidParam)
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
 

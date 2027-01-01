@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-mongo-common/mongolks"
+	"github.com/mario-imperato/r3ng-front-door/rest"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -21,11 +22,27 @@ func GetCards(domain, siteId string, qo *card.QueryOptions) (card.QueryResult, e
 	opts := options.Find()
 
 	f := card.Filter{}
-	f.Or().AndEtEqTo(card.EntityType).AndSiteEqTo(siteId).AndDomainEqTo(domain).
+	ca := f.Or().AndEtEqTo(card.EntityType).AndDomainEqTo(domain).
 		AndEnabled(qo.Enabled).
-		AndProfileEqTo(qo.Profile).
 		AndTextSearch(qo.SearchTerm).
 		AndGroupsContains(qo.Group)
+
+	if qo.WithDomainCards {
+		ca.AndSiteIn([]string{siteId, rest.UnassignedTargetSite})
+	} else {
+		ca.AndSiteEqTo(siteId)
+	}
+
+	switch {
+	case qo.Profile != "":
+		if qo.WithLinkCard && qo.Profile != card.ProfileLinkCard {
+			ca.AndProfileIn([]string{qo.Profile, card.ProfileLinkCard})
+		} else {
+			ca.AndProfileEqTo(qo.Profile)
+		}
+	case !qo.WithLinkCard:
+		ca.AndProfileNotEqTo(card.ProfileLinkCard)
+	}
 
 	if qo.Limit > 0 {
 		opts.SetLimit(qo.Limit)

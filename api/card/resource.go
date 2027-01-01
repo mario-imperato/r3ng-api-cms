@@ -22,6 +22,12 @@ const (
 	PictureRoleParam     = "role"
 	FileSetIdParam       = "fileSetId"
 	SubArrayOrdinalParam = "subArrayOrdinal"
+
+	QueryParamWithExtendedDomainLookup = "wxtndlkp"
+	QueryParamWithSourceSite           = "srcs"
+
+	//QueryParamCreateIfMissing         = "cim"
+	//QueryParamDefaultProfileOnMissing = "def-prf"
 )
 
 func init() {
@@ -70,6 +76,18 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 				Path:          fmt.Sprintf(":%s", BidParam),
 				Method:        http.MethodGet,
 				RouteHandlers: []httpsrv.H{getCard()},
+			},
+			{
+				Name:          "delete card",
+				Path:          fmt.Sprintf(":%s", BidParam),
+				Method:        http.MethodDelete,
+				RouteHandlers: []httpsrv.H{deleteCard()},
+			},
+			{
+				Name:          "duplicate card",
+				Path:          fmt.Sprintf(":%s/dup", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{duplicateCard()},
 			},
 			{
 				Name:          "put card info-generali",
@@ -143,6 +161,36 @@ func registerGroups(srvCtx httpsrv.ServerContext) []httpsrv.G {
 				Method:        http.MethodPut,
 				RouteHandlers: []httpsrv.H{putYtVideos()},
 			},
+			{
+				Name:          "put org info-generali",
+				Path:          fmt.Sprintf(":%s/org/info-generali", BidParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardOrgInfoGenerali()},
+			},
+			{
+				Name:          "post org contact",
+				Path:          fmt.Sprintf(":%s/org/contacts", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postCardOrgContact()},
+			},
+			{
+				Name:          "put org contact",
+				Path:          fmt.Sprintf(":%s/org/contacts/:%s", BidParam, SubArrayOrdinalParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardOrgContact()},
+			},
+			{
+				Name:          "post org poi",
+				Path:          fmt.Sprintf(":%s/org/points-of-interest", BidParam),
+				Method:        http.MethodPost,
+				RouteHandlers: []httpsrv.H{postCardOrgPoi()},
+			},
+			{
+				Name:          "put org poi",
+				Path:          fmt.Sprintf(":%s/org/points-of-interest/:%s", BidParam, SubArrayOrdinalParam),
+				Method:        http.MethodPut,
+				RouteHandlers: []httpsrv.H{putCardOrgPoi()},
+			},
 		},
 	})
 
@@ -204,11 +252,81 @@ func postCard() httpsrv.H {
 func getCard() httpsrv.H {
 	return func(c *gin.Context) {
 		const semLogContext = internal.SemLogPackageContext + "get-card"
+		var err error
 
 		bid := c.Param(BidParam)
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
 
-		crd, err := internal.GetCard(reqEnv.Domain, reqEnv.Site, bid)
+		var opts internal.CardOptions
+		opts.WithExtendedDomainLookup, err = apiutil.QueryParamAsBool(c, QueryParamWithExtendedDomainLookup, false)
+		opts.WithSourceSite = c.Query(QueryParamWithSourceSite)
+
+		// var createIfMissing bool
+		//if err == nil {
+		//	createIfMissing, err = apiutil.QueryParamAsBool(c, QueryParamCreateIfMissing, false)
+		//}
+		// defaultProfileOnMissing := c.Query(QueryParamDefaultProfileOnMissing)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		crd, err := internal.GetCard(reqEnv.Domain, reqEnv.Site, bid, opts)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, crd)
+	}
+}
+
+func deleteCard() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "delete-card"
+		var err error
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		crd, err := internal.DeleteCard(c, reqEnv.Domain, reqEnv.Site, bid)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, crd)
+	}
+}
+
+func duplicateCard() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "duplicate-card"
+		var err error
+
+		req, err := internal.BindPostDupCardRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		crd, err := internal.PostDupCard(c, reqEnv.Domain, reqEnv.Site, bid, req)
+
 		if err != nil {
 			apiutil.OnError(c, err)
 			return
@@ -489,6 +607,143 @@ func putYtVideos() httpsrv.H {
 		}
 
 		u, err := internal.PutCardYtVideos(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardOrgInfoGenerali() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-card-org-info-generali"
+
+		req, err := internal.BindPutCardOrgInfoGeneraliRequest2BodyParam(c)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		bid := c.Param(BidParam)
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		u, err := internal.PutCardOrgInfoGenerali(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+// Org_info/contacts
+
+func postCardOrgContact() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "post-org-contact"
+
+		bid := c.Param(BidParam)
+		op := c.Query("op")
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := internal.BinPostCardContactRequest2BodyParam(c, op)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PostCardContact(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardOrgContact() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-org-contact"
+
+		bid := c.Param(BidParam)
+		posStr := c.Param(SubArrayOrdinalParam)
+		pos, err := strconv.Atoi(posStr)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+		req, err := internal.BinPutCardContactRequest2BodyParam(c, pos)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PutCardContact(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+// Org_info/poi
+
+func postCardOrgPoi() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "post-org-poi"
+
+		bid := c.Param(BidParam)
+		op := c.Query("op")
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+
+		req, err := internal.BinPostCardPoiRequest2BodyParam(c, op)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PostCardPoi(c, reqEnv.Domain, reqEnv.Site, bid, req)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		c.JSON(http.StatusOK, u)
+	}
+}
+
+func putCardOrgPoi() httpsrv.H {
+	return func(c *gin.Context) {
+		const semLogContext = internal.SemLogPackageContext + "put-org-poi"
+
+		bid := c.Param(BidParam)
+		posStr := c.Param(SubArrayOrdinalParam)
+		pos, err := strconv.Atoi(posStr)
+		if err != nil {
+			log.Error().Err(err).Msg(semLogContext)
+			apiutil.OnError(c, err)
+			return
+		}
+
+		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
+		req, err := internal.BinPutCardPoiRequest2BodyParam(c, pos)
+		if err != nil {
+			apiutil.OnError(c, err)
+			return
+		}
+
+		u, err := internal.PutCardPoi(c, reqEnv.Domain, reqEnv.Site, bid, req)
 		if err != nil {
 			apiutil.OnError(c, err)
 			return

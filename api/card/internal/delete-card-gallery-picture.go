@@ -27,7 +27,7 @@ func DeleteCardGalleryPicture(c *gin.Context, domain, site, bid, fileSetId strin
 	}
 
 	opts := options.FindOne()
-	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, opts)
+	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, false, opts)
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)
 		return err

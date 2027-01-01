@@ -19,10 +19,11 @@ type PutPageInfoGeneraliRequest struct {
 	LinkMode      string `json:"link_mode,omitempty" bson:"link_mode,omitempty"`
 	LinkRoute     string `json:"link_route,omitempty" bson:"link_route,omitempty"`
 	LinkUrl       string `json:"link_url,omitempty" bson:"link_url,omitempty"`
+	FilterGroup   string `json:"filter_group,omitempty" bson:"filter_group,omitempty"`
 }
 
 func (lr PutPageInfoGeneraliRequest) Valid() error {
-	_, err := commons.NewHref("", lr.LinkMode, lr.LinkRoute, lr.LinkUrl)
+	_, err := commons.NewHref("", lr.LinkMode, lr.LinkRoute, lr.LinkUrl, nil)
 	return err
 }
 
@@ -61,9 +62,10 @@ func PutPageInfoGenerali(c *gin.Context, domain, site, bid string, req *PutPageI
 		status = "enabled"
 	}
 
-	link, _ := commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl)
+	link, _ := commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl,
+		[]commons.NameValuePair{{Name: "page", Value: bid}, {Name: "group", Value: req.FilterGroup}})
 
-	_, err = page.UpdateByPk(mdbColl, domain, site, req.Bid, true,
+	_, err = page.UpdateByPk(mdbColl, domain, site, bid, true,
 		page.UpdateWithSys_title(req.SysTitle),
 		page.UpdateWithModifiedAtNow(),
 		page.UpdateWithSysinfoStatus(status),

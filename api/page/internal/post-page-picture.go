@@ -6,8 +6,9 @@ import (
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-mongo-common/mongolks"
 	"github.com/gin-gonic/gin"
 	"github.com/mario-imperato/r3ng-api-cms/api/fileupload"
-	"github.com/mario-imperato/r3ng-store/store/cms/card"
+
 	"github.com/mario-imperato/r3ng-store/store/cms/fileset"
+	"github.com/mario-imperato/r3ng-store/store/cms/page"
 	"github.com/mario-imperato/r3ng-store/store/commons"
 	"github.com/rs/zerolog/log"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -15,8 +16,8 @@ import (
 )
 
 func PostPagePicture(c *gin.Context, domain, site, bid, role string, req *fileupload.PostFileRequest) (commons.FileRef, error) {
-	const semLogContext = SemLogPackageContext + "post-card-picture"
-	mdbColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, card.CollectionId)
+	const semLogContext = SemLogPackageContext + "post-page-picture"
+	mdbColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, page.CollectionId)
 	if err != nil {
 		return commons.FileRef{}, err
 	}
@@ -33,7 +34,7 @@ func PostPagePicture(c *gin.Context, domain, site, bid, role string, req *fileup
 	}
 
 	opts := options.FindOne()
-	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, opts)
+	crd, _, err := page.FindByPk(mdbColl, domain, site, bid, true, opts)
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)
 		return commons.FileRef{}, err
@@ -43,9 +44,9 @@ func PostPagePicture(c *gin.Context, domain, site, bid, role string, req *fileup
 	droppedFileSetId, crd.Pictures = crd.Pictures.AddVariantsForRoleFromFileset(role, fset.OId.Hex(), fset.Variants)
 
 	uopts := options.UpdateOne()
-	ud := card.GetUpdateDocumentFromOptions(card.UpdateWithPictures(crd.Pictures))
-	flt := card.Filter{}
-	flt.Or().AndDomainEqTo(domain).AndSiteEqTo(site).AndEtEqTo(card.EntityType).AndBidEqTo(bid)
+	ud := page.GetUpdateDocumentFromOptions(page.UpdateWithPictures(crd.Pictures))
+	flt := page.Filter{}
+	flt.Or().AndDomainEqTo(domain).AndSiteEqTo(site).AndEtEqTo(page.EntityType).AndBidEqTo(bid)
 	res, err := mdbColl.UpdateOne(context.Background(), flt.Build(), ud.Build(), uopts)
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)

@@ -11,9 +11,8 @@ import (
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-front-door/rest"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
-	"github.com/mario-imperato/r3ng-store/store/cms/cms_commons"
+	"github.com/mario-imperato/r3ng-store/store/cms_commons"
 	"github.com/mario-imperato/r3ng-store/store/commons"
-	"github.com/mario-imperato/r3ng-store/store/system/sequence"
 	"github.com/rs/zerolog/log"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -61,18 +60,19 @@ func PostCard(c *gin.Context, domain, site string, req *PostCardRequest) (card.F
 	}
 
 	if req.Bid == "" {
-		seqColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, sequence.CollectionId)
-		if err != nil {
-			return card.FormResponse{}, err
-		}
-		req.Bid, err = sequence.SprintfNextVal(seqColl, domain, rest.UnassignedTargetSite, sequence.WithCreateIfMissing(true), sequence.WithSeqId(card.SequenceId), sequence.WithSeqFormat(card.SequenceFormat))
+		req.Bid, err = apiutil.NewSequenceId(domain, rest.UnassignedTargetSite, card.SequenceId, card.SequenceFormat)
+		//seqColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, sequence.CollectionId)
+		//if err != nil {
+		//	return card.FormResponse{}, err
+		//}
+		//req.Bid, err = sequence.SprintfNextVal(seqColl, domain, rest.UnassignedTargetSite, sequence.WithCreateIfMissing(true), sequence.WithSeqId(card.SequenceId), sequence.WithSeqFormat(card.SequenceFormat))
 		if err != nil {
 			log.Error().Err(err).Msg(semLogContext)
 			return card.FormResponse{}, err
 		}
 	} else {
 		opts := options.FindOne()
-		crd, _, err := card.FindByPk(mdbColl, domain, site, req.Bid, false, opts)
+		crd, _, err := card.FindByPk(mdbColl, domain, site, req.Bid, false, false, opts)
 		if err != nil {
 			log.Error().Err(err).Msg(semLogContext)
 			return card.FormResponse{}, err

@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
-	"github.com/mario-imperato/r3ng-store/store/cms/cms_commons"
+	"github.com/mario-imperato/r3ng-store/store/cms_commons"
 	"github.com/rs/zerolog/log"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -54,7 +54,7 @@ func PutCardTextContent(c *gin.Context, domain, site, bid string, req *PutCardTe
 		return card.FormResponse{}, err
 	}
 
-	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, options.FindOne())
+	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, false, options.FindOne())
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)
 		return card.FormResponse{

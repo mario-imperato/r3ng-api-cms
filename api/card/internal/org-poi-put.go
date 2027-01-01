@@ -14,12 +14,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-type PutCardSeeAlsoRequest struct {
-	OrdinalPosition int          `json:"-" bson:"-"`
-	Href            commons.Href `json:"item,omitempty" bson:"item,omitempty"`
+type PutCardPoiRequest struct {
+	OrdinalPosition int         `json:"-" bson:"-"`
+	Poi             commons.Poi `json:"item,omitempty" bson:"item,omitempty"`
 }
 
-func (lr PutCardSeeAlsoRequest) Valid() error {
+func (lr PutCardPoiRequest) Valid() error {
 
 	if lr.OrdinalPosition < 0 {
 		return fmt.Errorf("invalid ordinal position: %d", lr.OrdinalPosition)
@@ -28,12 +28,12 @@ func (lr PutCardSeeAlsoRequest) Valid() error {
 	return nil
 }
 
-func BinPutCardSeeAlsoRequest2BodyParam(c *gin.Context, pos int) (*PutCardSeeAlsoRequest, error) {
-	const semLogContext = SemLogPackageContext + "bind-put-card-see-also-request"
+func BinPutCardPoiRequest2BodyParam(c *gin.Context, pos int) (*PutCardPoiRequest, error) {
+	const semLogContext = SemLogPackageContext + "bind-put-card-poi-request"
 	var err error
-	body := PutCardSeeAlsoRequest{OrdinalPosition: pos}
+	body := PutCardPoiRequest{OrdinalPosition: pos}
 
-	err = c.ShouldBindJSON(&body.Href)
+	err = c.ShouldBindJSON(&body.Poi)
 	if err != nil {
 		log.Error().Err(err).Int("position", pos).Msg(semLogContext)
 		return nil, err
@@ -50,39 +50,39 @@ func BinPutCardSeeAlsoRequest2BodyParam(c *gin.Context, pos int) (*PutCardSeeAls
 	return &body, nil
 }
 
-func PutCardSeeAlso(c *gin.Context, domain, site, bid string, req *PutCardSeeAlsoRequest) (card.SeeAlsoFormResponse, error) {
-	const semLogContext = SemLogPackageContext + "put-card-see-also"
+func PutCardPoi(c *gin.Context, domain, site, bid string, req *PutCardPoiRequest) (card.PointsOfInterestFormResponse, error) {
+	const semLogContext = SemLogPackageContext + "put-card-points-of-interest"
 	mdbColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, card.CollectionId)
 	if err != nil {
-		return card.SeeAlsoFormResponse{}, err
+		return card.PointsOfInterestFormResponse{}, err
 	}
 
 	opts := options.FindOne()
-	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, opts)
+	crd, _, err := card.FindByPk(mdbColl, domain, site, bid, true, false, opts)
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)
-		return card.SeeAlsoFormResponse{}, err
+		return card.PointsOfInterestFormResponse{}, err
 	}
 
-	if len(crd.SeeAlso) <= req.OrdinalPosition {
+	if len(crd.OrgInfo.PointsOfInterest) <= req.OrdinalPosition {
 		err = fmt.Errorf("invalid ordinal position: %d", req.OrdinalPosition)
 		log.Error().Err(err).Msg(semLogContext)
-		return card.SeeAlsoFormResponse{}, err
+		return card.PointsOfInterestFormResponse{}, err
 	}
 
-	crd.SeeAlso[req.OrdinalPosition] = req.Href
+	crd.OrgInfo.PointsOfInterest[req.OrdinalPosition] = req.Poi
 	_, err = card.UpdateByPk(mdbColl, domain, site, bid, true,
-		card.UpdateWithSee_also(crd.SeeAlso),
+		card.UpdateWithOrgInfoPointsOfInterest(crd.OrgInfo.PointsOfInterest),
 		card.UpdateWithModifiedAtNow(),
 	)
 
 	if err != nil {
 		log.Error().Err(err).Msg(semLogContext)
-		return card.SeeAlsoFormResponse{
+		return card.PointsOfInterestFormResponse{
 			Status:  http.StatusInternalServerError,
 			Message: err.Error(),
 		}, err
 	}
 
-	return card.SeeAlsoFormResponse{Status: http.StatusOK, Message: http.StatusText(http.StatusOK), SeeAlso: crd.SeeAlso}, nil
+	return card.PointsOfInterestFormResponse{Status: http.StatusOK, Message: http.StatusText(http.StatusOK), PointsOfInterest: crd.OrgInfo.PointsOfInterest}, nil
 }
