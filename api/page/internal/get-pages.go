@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-mongo-common/mongolks"
-	"github.com/mario-imperato/r3ng-store/store/cms/card"
 	"github.com/mario-imperato/r3ng-store/store/cms/page"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
@@ -13,7 +12,7 @@ const (
 	SemLogPackageContext = "page::"
 )
 
-func GetPages(domain, siteId string, qo *card.QueryOptions) (page.QueryResult, error) {
+func GetPages(domain, siteId string, qo *page.QueryOptions) (page.QueryResult, error) {
 	c, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, page.CollectionId)
 	if err != nil {
 		return page.QueryResult{}, err

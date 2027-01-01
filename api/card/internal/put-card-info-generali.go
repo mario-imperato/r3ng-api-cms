@@ -2,12 +2,14 @@ package internal
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/GPA-Gruppo-Progetti-Avanzati-SRL/tpm-mongo-common/mongolks"
 	"github.com/gin-gonic/gin"
 	"github.com/mario-imperato/r3ng-api-cms/api/apiutil"
 	"github.com/mario-imperato/r3ng-store/store/cms/card"
+	"github.com/mario-imperato/r3ng-store/store/cms/page"
 	"github.com/mario-imperato/r3ng-store/store/commons"
 	"github.com/rs/zerolog/log"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -57,6 +59,7 @@ func PutCardInfoGenerali(c *gin.Context, domain, site, bid string, req *PutCardI
 	const semLogContext = SemLogPackageContext + "put-card-info-generali"
 	mdbColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, card.CollectionId)
 	if err != nil {
+		log.Error().Err(err).Msg(semLogContext)
 		return card.FormResponse{}, err
 	}
 
@@ -65,7 +68,26 @@ func PutCardInfoGenerali(c *gin.Context, domain, site, bid string, req *PutCardI
 		status = "enabled"
 	}
 
-	link, _ := commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl, nil)
+	var link commons.Href
+	if req.LinkMode == commons.HrefModeInternal {
+		if req.LinkRoute != "" {
+			pageColl, err := mongolks.GetCollection(context.Background(), mongolks.MongoDbDefaultInstanceName, card.CollectionId)
+			if err != nil {
+				log.Error().Err(err).Msg(semLogContext)
+				return card.FormResponse{}, err
+			}
+
+			pg, _, err := page.FindByPk(pageColl, domain, site, req.LinkRoute, true, nil)
+			if err != nil {
+				log.Error().Err(err).Msg(semLogContext)
+				return card.FormResponse{}, err
+			}
+
+			link, _ = commons.NewHref("", req.LinkMode, fmt.Sprintf("%s/%s", pg.Link.Route, bid), "", pg.Link.QueryParams)
+		}
+	} else {
+		link, _ = commons.NewHref("", req.LinkMode, req.LinkRoute, req.LinkUrl, nil)
+	}
 
 	_, err = card.UpdateByPk(mdbColl, domain, site, bid, true,
 		card.UpdateWithSys_title(req.SysTitle),

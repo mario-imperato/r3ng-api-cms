@@ -10,7 +10,7 @@ import (
 	"github.com/mario-imperato/r3ng-api-cms/api/fileupload"
 	"github.com/mario-imperato/r3ng-api-cms/api/middleware"
 	"github.com/mario-imperato/r3ng-api-cms/api/page/internal"
-	"github.com/mario-imperato/r3ng-store/store/cms/card"
+	"github.com/mario-imperato/r3ng-store/store/cms/page"
 	"github.com/rs/zerolog/log"
 )
 
@@ -103,7 +103,7 @@ func queryPages() httpsrv.H {
 	return func(c *gin.Context) {
 		const semLogContext = internal.SemLogPackageContext + "query-pages"
 
-		qo := card.QueryOptions{}
+		qo := page.QueryOptions{}
 		err := c.ShouldBindQuery(&qo)
 		if err != nil {
 			if err != nil {
@@ -116,6 +116,7 @@ func queryPages() httpsrv.H {
 			qo.Limit = 0
 			qo.Offset = 0
 			qo.WithCount = false
+			qo.Enabled = true
 		}
 
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)

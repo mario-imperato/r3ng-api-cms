@@ -214,6 +214,7 @@ func queryCards() httpsrv.H {
 			qo.Limit = 0
 			qo.Offset = 0
 			qo.WithCount = false
+			qo.Enabled = true
 		}
 
 		reqEnv := middleware.GetRequestEnvironmentFromContext(c)
